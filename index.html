@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bangladesh 64 Districts Travel Tracker</title>
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BD Travel" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    .leaflet-container {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: #e2e8f0;
+      border-radius: 1rem;
+    }
+    .district-tooltip {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: none;
+      border-radius: 0.65rem;
+      padding: 0.45rem 0.7rem;
+      font-size: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    .district-tooltip::before {
+      border-top-color: rgba(15, 23, 42, 0.92) !important;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-emerald-50/70 via-slate-50 to-teal-50/50 text-slate-800">
+  <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+    <!-- Header -->
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-200">
+          <i data-lucide="compass" class="h-6 w-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            Bangladesh Travel Tracker
+          </h1>
+          <p class="text-xs text-slate-500 sm:text-sm">
+            Interactive map &amp; log for all 64 districts
+          </p>
+        </div>
+      </div>
+
+      <button
+        id="openBackupBtn"
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 sm:text-sm"
+      >
+        <i data-lucide="download" class="h-4 w-4 text-emerald-600"></i>
+        <span>Backup</span>
+      </button>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div class="rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Districts Visited</p>
+        <p class="mt-1 text-2xl font-bold text-emerald-700">
+          <span id="kpiVisited">0</span>
+          <span class="text-sm font-medium text-slate-400">/ 64</span>
+        </p>
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-emerald-100">
+          <div id="kpiProgressBar" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Completion</p>
+        <p id="kpiPercent" class="mt-1 text-2xl font-bold text-slate-900">0%</p>
+        <p class="mt-1 text-xs text-slate-400"><span id="kpiRemaining">64</span> remaining</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Divisions Explored</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900">
+          <span id="kpiDivisions">0</span>
+          <span class="text-sm font-medium text-slate-400">/ 8</span>
+        </p>
+        <p class="mt-1 text-xs text-slate-400">Across Bangladesh</p>
+      </div>
+
+      <div class="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Wishlist</p>
+        <p id="kpiWishlist" class="mt-1 text-2xl font-bold text-amber-600">0</p>
+        <p class="mt-1 text-xs text-slate-400">Next destinations</p>
+      </div>
+    </section>
+
+    <!-- Primary Tabs -->
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl bg-slate-200/70 p-1" role="tablist" aria-label="View switcher">
+        <button
+          id="tabMap"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-sm transition sm:text-sm"
+        >
+          <i data-lucide="map" class="h-4 w-4"></i>
+          <span>Map</span>
+        </button>
+        <button
+          id="tabDistricts"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900 sm:text-sm"
+        >
+          <i data-lucide="list-checks" class="h-4 w-4"></i>
+          <span>Districts</span>
+        </button>
+        <button
+          id="tabAnalytics"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900 sm:text-sm"
+        >
+          <i data-lucide="bar-chart-3" class="h-4 w-4"></i>
+          <span>Analytics</span>
+        </button>
+      </div>
+
+      <p id="headerStatusHint" class="text-xs text-slate-500">
+        Click any district on the map to log your visit
+      </p>
+    </div>
+
+    <!-- ===================== TAB 1: MAP ===================== -->
+    <section id="panelMap" class="space-y-4">
+      <div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-sm border border-emerald-700/30 bg-emerald-600"></span>
+              Visited
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-sm border border-amber-600/30 bg-amber-400"></span>
+              Wishlist
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-3 w-3 rounded-sm border border-slate-400/40 bg-slate-200"></span>
+              Not yet
+            </span>
+          </div>
+
+          <button
+            id="fitMapBtn"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            <i data-lucide="maximize-2" class="h-3.5 w-3.5"></i>
+            <span>Reset view</span>
+          </button>
+        </div>
+
+        <!-- Division highlight & quick zoom pills -->
+        <div id="mapDivisionPills" class="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- Map wrapper with explicit pixel height -->
+        <div class="relative overflow-hidden rounded-2xl border border-slate-200" style="height: 520px;">
+          <div id="bdMap" class="h-full w-full" style="height: 520px;"></div>
+
+          <!-- Loading Overlay -->
+          <div
+            id="mapLoading"
+            class="absolute inset-0 z-[500] flex flex-col items-center justify-center gap-2 bg-slate-50/90 backdrop-blur-sm"
+          >
+            <div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600"></div>
+            <p class="text-xs font-medium text-slate-600">Loading 64 district boundaries...</p>
+          </div>
+
+          <!-- Error Overlay -->
+          <div
+            id="mapError"
+            class="hidden absolute inset-0 z-[500] flex flex-col items-center justify-center gap-3 bg-slate-50/95 p-6 text-center"
+          >
+            <i data-lucide="wifi-off" class="h-8 w-8 text-slate-400"></i>
+            <div>
+              <p class="text-sm font-semibold text-slate-800">Couldn't load the district boundary file</p>
+              <p class="mt-1 text-xs text-slate-500">Check your internet connection, or use the Districts tab to log your travels.</p>
+            </div>
+            <button
+              id="retryMapBtn"
+              type="button"
+              class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              Retry map
+            </button>
+          </div>
+        </div>
+
+        <p class="mt-2.5 text-[11px] text-slate-400">
+          Basemap: Esri World Light Gray Base. Boundaries: geoBoundaries BGD ADM2 (BBS / OCHA ROAP).
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: DISTRICTS ===================== -->
+    <section id="panelDistricts" class="hidden space-y-4">
+      <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search district, division, spot, or note..."
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-9 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+          />
+          <button
+            id="clearSearchBtn"
+            type="button"
+            aria-label="Clear search"
+            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600"
+          >
+            <i data-lucide="x" class="h-4 w-4"></i>
+          </button>
+        </div>
+
+        <div id="statusFilterButtons" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="divisionFilterPills" class="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"></div>
+
+      <div id="districtsGrid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+
+    <!-- ===================== TAB 3: ANALYTICS ===================== -->
+    <section id="panelAnalytics" class="hidden space-y-5">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Progress by Division</h2>
+            <p class="text-xs text-slate-500">Visited vs. remaining districts across all 8 divisions</p>
+          </div>
+          <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+            <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+            <span id="chartBadgeCount">0 / 64</span>
+          </span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="divisionChart"></canvas>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <h2 class="mb-4 text-base font-bold text-slate-900">Division Breakdown</h2>
+        <div id="divisionBreakdownGrid" class="grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div class="mb-4 flex items-center gap-2">
+          <i data-lucide="file-text" class="h-4 w-4 text-emerald-600"></i>
+          <h2 class="text-base font-bold text-slate-900">Your Travel Log</h2>
+        </div>
+        <div id="travelLogList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== MODAL: DISTRICT LOG ===================== -->
+  <div
+    id="districtModal"
+    class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalDistrictName"
+  >
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="modalDistrictName" class="text-lg font-bold text-slate-900">District</h2>
+          <p id="modalDivisionName" class="text-xs text-slate-500">Division</p>
+        </div>
+        <button
+          id="closeDistrictModalBtn"
+          type="button"
+          aria-label="Close modal"
+          class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+        >
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <form id="districtForm" class="mt-5 space-y-4">
+        <div>
+          <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Status
+          </label>
+          <div id="modalStatusOptions" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <div id="modalDateWrapper">
+          <label for="modalDateInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Visit Date (optional)
+          </label>
+          <input
+            id="modalDateInput"
+            type="date"
+            class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+          />
+        </div>
+
+        <div>
+          <label for="modalSpotsInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Places Visited / To See
+          </label>
+          <input
+            id="modalSpotsInput"
+            type="text"
+            placeholder="e.g. Padma Garden, Varendra Museum"
+            class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+          />
+        </div>
+
+        <div>
+          <label for="modalNotesInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Trip Notes / Memories
+          </label>
+          <textarea
+            id="modalNotesInput"
+            rows="3"
+            placeholder="Favorite food, travel tips, who you went with..."
+            class="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+          ></textarea>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button
+            id="clearEntryBtn"
+            type="button"
+            class="hidden rounded-xl px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
+          >
+            Clear entry
+          </button>
+          <span id="clearEntrySpacer"></span>
+          <div class="flex items-center gap-2">
+            <button
+              id="cancelDistrictModalBtn"
+              type="button"
+              class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+            >
+              Save log
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: BACKUP & RESET ===================== -->
+  <div
+    id="backupModal"
+    class="hidden fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="backupModalTitle"
+  >
+    <div class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="backupModalTitle" class="text-lg font-bold text-slate-900">Backup &amp; Reset</h2>
+          <p class="text-xs text-slate-500">Your log saves automatically in this browser.</p>
+        </div>
+        <button
+          id="closeBackupModalBtn"
+          type="button"
+          aria-label="Close backup modal"
+          class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+        >
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Export Backup</span>
+            <button
+              id="copyBackupBtn"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+            >
+              <i data-lucide="download" class="h-3.5 w-3.5"></i>
+              Copy JSON
+            </button>
+          </div>
+          <textarea
+            id="exportTextarea"
+            readonly
+            rows="3"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-600 outline-none"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="importTextarea" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Restore from Backup
+          </label>
+          <textarea
+            id="importTextarea"
+            rows="3"
+            placeholder="Paste previously copied backup JSON here..."
+            class="w-full rounded-xl border border-slate-200 p-2.5 font-mono text-[11px] text-slate-700 placeholder-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+          ></textarea>
+          <button
+            id="restoreBackupBtn"
+            type="button"
+            class="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+          >
+            <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+            Restore Log
+          </button>
+        </div>
+
+        <p id="backupFeedback" class="hidden rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"></p>
+
+        <div class="border-t border-slate-200 pt-4">
+          <button
+            id="resetTriggerBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700"
+          >
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            Reset all districts
+          </button>
+          <div id="resetConfirmBox" class="hidden flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 p-3">
+            <p class="text-xs font-medium text-rose-800">Clear all visited districts and notes?</p>
+            <div class="flex gap-2">
+              <button
+                id="resetCancelBtn"
+                type="button"
+                class="rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                id="resetConfirmBtn"
+                type="button"
+                class="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Yes, reset
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Constants & Complete 64-District Dataset
+    // =========================================================================
+    const STORAGE_KEY = 'bd_64_districts_tracker_v1';
+    const GEOJSON_URLS = [
+      'https://cdn.jsdelivr.net/gh/wmgeolab/geoBoundaries@9469f09/releaseData/gbOpen/BGD/ADM2/geoBoundaries-BGD-ADM2_simplified.geojson',
+      'https://raw.githubusercontent.com/wmgeolab/geoBoundaries/9469f09/releaseData/gbOpen/BGD/ADM2/geoBoundaries-BGD-ADM2_simplified.geojson',
+    ];
+
+    const DIVISIONS = [
+      'Dhaka',
+      'Chattogram',
+      'Rajshahi',
+      'Khulna',
+      'Barishal',
+      'Sylhet',
+      'Rangpur',
+      'Mymensingh',
+    ];
+
+    const DISTRICTS = [
+      // Dhaka (13)
+      { id: 'dhaka', name: 'Dhaka', division: 'Dhaka' },
+      { id: 'faridpur', name: 'Faridpur', division: 'Dhaka' },
+      { id: 'gazipur', name: 'Gazipur', division: 'Dhaka' },
+      { id: 'gopalganj', name: 'Gopalganj', division: 'Dhaka' },
+      { id: 'kishoreganj', name: 'Kishoreganj', division: 'Dhaka' },
+      { id: 'madaripur', name: 'Madaripur', division: 'Dhaka' },
+      { id: 'manikganj', name: 'Manikganj', division: 'Dhaka' },
+      { id: 'munshiganj', name: 'Munshiganj', division: 'Dhaka' },
+      { id: 'narayanganj', name: 'Narayanganj', division: 'Dhaka' },
+      { id: 'narsingdi', name: 'Narsingdi', division: 'Dhaka' },
+      { id: 'rajbari', name: 'Rajbari', division: 'Dhaka' },
+      { id: 'shariatpur', name: 'Shariatpur', division: 'Dhaka' },
+      { id: 'tangail', name: 'Tangail', division: 'Dhaka' },
+      // Chattogram (11)
+      { id: 'bandarban', name: 'Bandarban', division: 'Chattogram' },
+      { id: 'brahmanbaria', name: 'Brahmanbaria', division: 'Chattogram' },
+      { id: 'chandpur', name: 'Chandpur', division: 'Chattogram' },
+      { id: 'chattogram', name: 'Chattogram', division: 'Chattogram' },
+      { id: 'coxs-bazar', name: "Cox's Bazar", division: 'Chattogram' },
+      { id: 'cumilla', name: 'Cumilla', division: 'Chattogram' },
+      { id: 'feni', name: 'Feni', division: 'Chattogram' },
+      { id: 'khagrachhari', name: 'Khagrachhari', division: 'Chattogram' },
+      { id: 'lakshmipur', name: 'Lakshmipur', division: 'Chattogram' },
+      { id: 'noakhali', name: 'Noakhali', division: 'Chattogram' },
+      { id: 'rangamati', name: 'Rangamati', division: 'Chattogram' },
+      // Rajshahi (8)
+      { id: 'bogura', name: 'Bogura', division: 'Rajshahi' },
+      { id: 'chapainawabganj', name: 'Chapainawabganj', division: 'Rajshahi' },
+      { id: 'joypurhat', name: 'Joypurhat', division: 'Rajshahi' },
+      { id: 'naogaon', name: 'Naogaon', division: 'Rajshahi' },
+      { id: 'natore', name: 'Natore', division: 'Rajshahi' },
+      { id: 'pabna', name: 'Pabna', division: 'Rajshahi' },
+      { id: 'rajshahi', name: 'Rajshahi', division: 'Rajshahi' },
+      { id: 'sirajganj', name: 'Sirajganj', division: 'Rajshahi' },
+      // Khulna (10)
+      { id: 'bagerhat', name: 'Bagerhat', division: 'Khulna' },
+      { id: 'chuadanga', name: 'Chuadanga', division: 'Khulna' },
+      { id: 'jashore', name: 'Jashore', division: 'Khulna' },
+      { id: 'jhenaidah', name: 'Jhenaidah', division: 'Khulna' },
+      { id: 'khulna', name: 'Khulna', division: 'Khulna' },
+      { id: 'kushtia', name: 'Kushtia', division: 'Khulna' },
+      { id: 'magura', name: 'Magura', division: 'Khulna' },
+      { id: 'meherpur', name: 'Meherpur', division: 'Khulna' },
+      { id: 'narail', name: 'Narail', division: 'Khulna' },
+      { id: 'satkhira', name: 'Satkhira', division: 'Khulna' },
+      // Barishal (6)
+      { id: 'barguna', name: 'Barguna', division: 'Barishal' },
+      { id: 'barishal', name: 'Barishal', division: 'Barishal' },
+      { id: 'bhola', name: 'Bhola', division: 'Barishal' },
+      { id: 'jhalokati', name: 'Jhalokati', division: 'Barishal' },
+      { id: 'patuakhali', name: 'Patuakhali', division: 'Barishal' },
+      { id: 'pirojpur', name: 'Pirojpur', division: 'Barishal' },
+      // Sylhet (4)
+      { id: 'habiganj', name: 'Habiganj', division: 'Sylhet' },
+      { id: 'moulvibazar', name: 'Moulvibazar', division: 'Sylhet' },
+      { id: 'sunamganj', name: 'Sunamganj', division: 'Sylhet' },
+      { id: 'sylhet', name: 'Sylhet', division: 'Sylhet' },
+      // Rangpur (8)
+      { id: 'dinajpur', name: 'Dinajpur', division: 'Rangpur' },
+      { id: 'gaibandha', name: 'Gaibandha', division: 'Rangpur' },
+      { id: 'kurigram', name: 'Kurigram', division: 'Rangpur' },
+      { id: 'lalmonirhat', name: 'Lalmonirhat', division: 'Rangpur' },
+      { id: 'nilphamari', name: 'Nilphamari', division: 'Rangpur' },
+      { id: 'panchagarh', name: 'Panchagarh', division: 'Rangpur' },
+      { id: 'rangpur', name: 'Rangpur', division: 'Rangpur' },
+      { id: 'thakurgaon', name: 'Thakurgaon', division: 'Rangpur' },
+      // Mymensingh (4)
+      { id: 'jamalpur', name: 'Jamalpur', division: 'Mymensingh' },
+      { id: 'mymensingh', name: 'Mymensingh', division: 'Mymensingh' },
+      { id: 'netrokona', name: 'Netrokona', division: 'Mymensingh' },
+      { id: 'sherpur', name: 'Sherpur', division: 'Mymensingh' },
+    ];
+
+    const DISTRICT_BY_ID = Object.fromEntries(DISTRICTS.map((d) => [d.id, d]));
+
+    // Handles spelling differences between GeoJSON sources and current BBS names
+    const NAME_ALIASES = {
+      barisal: 'barishal',
+      bogra: 'bogura',
+      chittagong: 'chattogram',
+      comilla: 'cumilla',
+      jessore: 'jashore',
+      chapainawabganj: 'chapainawabganj',
+      nawabganj: 'chapainawabganj',
+      coxsbazar: 'coxs-bazar',
+      coxbazar: 'coxs-bazar',
+      jhalakati: 'jhalokati',
+      jhalokathi: 'jhalokati',
+      jhalakathi: 'jhalokati',
+      khagrachari: 'khagrachhari',
+      laxmipur: 'lakshmipur',
+      laksmipur: 'lakshmipur',
+      maulvibazar: 'moulvibazar',
+      moulavibazar: 'moulvibazar',
+      netrakona: 'netrokona',
+      jaipurhat: 'joypurhat',
+      narshingdi: 'narsingdi',
+      sariatpur: 'shariatpur',
+      gaibandah: 'gaibandha',
+      brahminbaria: 'brahmanbaria',
+      bbaria: 'brahmanbaria',
+      chuadanga: 'chuadanga',
+      kishorganj: 'kishoreganj',
+      manikgonj: 'manikganj',
+      munshigonj: 'munshiganj',
+      narayangonj: 'narayanganj',
+      sirajgonj: 'sirajganj',
+      sunamgonj: 'sunamganj',
+      habigonj: 'habiganj',
+      gopalponj: 'gopalganj',
+    };
+
+    function resolveDistrictId(rawName) {
+      if (!rawName) return null;
+      const cleaned = String(rawName)
+        .toLowerCase()
+        .replace(/district|zila/gi, '')
+        .replace(/['’.\-\s]/g, '');
+      if (NAME_ALIASES[cleaned]) return NAME_ALIASES[cleaned];
+      const direct = DISTRICTS.find((d) => d.id.replace(/-/g, '') === cleaned);
+      return direct ? direct.id : null;
+    }
+
+    // =========================================================================
+    // Application State & Storage
+    // =========================================================================
+    function loadTravelLog() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? parsed
+          : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveTravelLog() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.travelLog));
+      } catch {
+        // Ignore storage quota or privacy-mode errors
+      }
+    }
+
+    const state = {
+      travelLog: loadTravelLog(),
+      activeTab: 'map',
+      selectedDivision: 'All',
+      mapDivision: 'All',
+      statusFilter: 'all',
+      searchQuery: '',
+      editingDistrictId: null,
+      modalStatus: 'visited',
+    };
+
+    let mapInstance = null;
+    let geoJsonLayer = null;
+    let geoJsonLoaded = false;
+    let districtLayersById = {};
+    let divisionChart = null;
+
+    // Escape helper for safe innerHTML interpolation
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // Stats Computation
+    // =========================================================================
+    function computeStats() {
+      const visitedCount = DISTRICTS.filter((d) => state.travelLog[d.id]?.status === 'visited').length;
+      const wishlistCount = DISTRICTS.filter((d) => state.travelLog[d.id]?.status === 'wishlist').length;
+      const remainingCount = DISTRICTS.length - visitedCount;
+      const percent = Math.round((visitedCount / DISTRICTS.length) * 100);
+
+      const byDivision = DIVISIONS.map((division) => {
+        const items = DISTRICTS.filter((d) => d.division === division);
+        const visited = items.filter((d) => state.travelLog[d.id]?.status === 'visited').length;
+        const wishlist = items.filter((d) => state.travelLog[d.id]?.status === 'wishlist').length;
+        return {
+          division,
+          total: items.length,
+          visited,
+          remaining: items.length - visited,
+          wishlist,
+          percent: Math.round((visited / items.length) * 100),
+        };
+      });
+
+      const divisionsExplored = byDivision.filter((d) => d.visited > 0).length;
+      return { visitedCount, wishlistCount, remainingCount, percent, divisionsExplored, byDivision };
+    }
+
+    // =========================================================================
+    // Leaflet Choropleth Map
+    // =========================================================================
+    function getDistrictStyle(districtId) {
+      const district = DISTRICT_BY_ID[districtId];
+      const status = districtId ? state.travelLog[districtId]?.status || 'none' : 'none';
+      const inFocus =
+        state.mapDivision === 'All' || (district && district.division === state.mapDivision);
+
+      let fillColor = '#cbd5e1'; // Not yet
+      if (status === 'visited') fillColor = '#059669'; // Emerald-600
+      if (status === 'wishlist') fillColor = '#f59e0b'; // Amber-500
+
+      return {
+        color: inFocus ? '#ffffff' : '#e2e8f0',
+        weight: inFocus ? 1.4 : 0.8,
+        fillColor,
+        fillOpacity: inFocus ? (status === 'none' ? 0.55 : 0.82) : 0.18,
+      };
+    }
+
+    function buildTooltipHtml(district, rawName) {
+      if (!district) {
+        return `<div class="font-semibold">${esc(rawName || 'Unknown')}</div>`;
+      }
+      const entry = state.travelLog[district.id];
+      const status = entry?.status || 'none';
+      const statusLabel =
+        status === 'visited' ? '✓ Visited' : status === 'wishlist' ? '★ Wishlist' : 'Not visited yet';
+      const statusColor =
+        status === 'visited' ? '#34d399' : status === 'wishlist' ? '#fbbf24' : '#cbd5e1';
+      let extra = '';
+      if (entry?.date) extra += `<div style="color:#94a3b8;margin-top:2px;">${esc(entry.date)}</div>`;
+      if (entry?.spots) extra += `<div style="color:#e2e8f0;margin-top:2px;">${esc(entry.spots)}</div>`;
+      return `
+        <div>
+          <div style="font-weight:700;font-size:13px;">${esc(district.name)}</div>
+          <div style="color:#94a3b8;font-size:11px;">${esc(district.division)} Division</div>
+          <div style="color:${statusColor};font-weight:600;margin-top:3px;">${statusLabel}</div>
+          ${extra}
+          <div style="color:#64748b;font-size:10px;margin-top:4px;">Click to log or edit</div>
+        </div>
+      `;
+    }
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map('bdMap', {
+        center: [23.685, 90.3563],
+        zoom: 7,
+        minZoom: 6,
+        maxZoom: 11,
+        zoomControl: true,
+        attributionControl: true,
+      });
+
+      L.tileLayer(
+        'https://server.arcgisonline.com/arcgis/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 16,
+        }
+      ).addTo(mapInstance);
+
+      loadGeoJsonBoundaries();
+    }
+
+    async function loadGeoJsonBoundaries() {
+      const loadingEl = document.getElementById('mapLoading');
+      const errorEl = document.getElementById('mapError');
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+
+      let data = null;
+      for (const url of GEOJSON_URLS) {
+        try {
+          const resp = await fetch(url);
+          if (resp.ok) {
+            data = await resp.json();
+            if (data && data.features && data.features.length > 0) break;
+          }
+        } catch {
+          // Try next mirror URL
+        }
+      }
+
+      if (!data) {
+        loadingEl.classList.add('hidden');
+        errorEl.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      if (geoJsonLayer) {
+        geoJsonLayer.remove();
+      }
+      districtLayersById = {};
+
+      geoJsonLayer = L.geoJSON(data, {
+        style: (feature) => {
+          const rawName = feature.properties?.shapeName || feature.properties?.NAME_2 || '';
+          const dId = resolveDistrictId(rawName);
+          return getDistrictStyle(dId);
+        },
+        onEachFeature: (feature, layer) => {
+          const rawName = feature.properties?.shapeName || feature.properties?.NAME_2 || '';
+          const dId = resolveDistrictId(rawName);
+          const district = dId ? DISTRICT_BY_ID[dId] : null;
+
+          if (dId) {
+            if (!districtLayersById[dId]) districtLayersById[dId] = [];
+            districtLayersById[dId].push(layer);
+          }
+
+          layer.bindTooltip(() => buildTooltipHtml(district, rawName), {
+            sticky: true,
+            direction: 'top',
+            className: 'district-tooltip',
+          });
+
+          layer.on({
+            mouseover: (e) => {
+              e.target.setStyle({
+                weight: 2.5,
+                color: '#0f172a',
+                fillOpacity: 0.92,
+              });
+              if (!L.Browser.ie && !L.Browser.opera && !L.Browser.edge) {
+                e.target.bringToFront();
+              }
+            },
+            mouseout: (e) => {
+              e.target.setStyle(getDistrictStyle(dId));
+            },
+            click: () => {
+              if (dId) openDistrictModal(dId);
+            },
+          });
+        },
+      }).addTo(mapInstance);
+
+      geoJsonLoaded = true;
+      loadingEl.classList.add('hidden');
+      fitMapToDivision(state.mapDivision);
+    }
+
+    function refreshMapStyles() {
+      if (!geoJsonLayer || !geoJsonLoaded) return;
+      geoJsonLayer.eachLayer((layer) => {
+        const rawName = layer.feature?.properties?.shapeName || layer.feature?.properties?.NAME_2 || '';
+        const dId = resolveDistrictId(rawName);
+        layer.setStyle(getDistrictStyle(dId));
+      });
+    }
+
+    function fitMapToDivision(division) {
+      if (!mapInstance || !geoJsonLayer) return;
+      if (division === 'All') {
+        mapInstance.fitBounds(geoJsonLayer.getBounds(), { padding: [16, 16] });
+        return;
+      }
+      const group = L.featureGroup();
+      DISTRICTS.filter((d) => d.division === division).forEach((d) => {
+        (districtLayersById[d.id] || []).forEach((layer) => group.addLayer(layer));
+      });
+      if (group.getLayers().length > 0) {
+        mapInstance.fitBounds(group.getBounds(), { padding: [24, 24] });
+      }
+    }
+
+    // =========================================================================
+    // Rendering Functions
+    // =========================================================================
+    function renderKPIs(stats) {
+      document.getElementById('kpiVisited').textContent = stats.visitedCount;
+      document.getElementById('kpiPercent').textContent = `${stats.percent}%`;
+      document.getElementById('kpiRemaining').textContent = stats.remainingCount;
+      document.getElementById('kpiDivisions').textContent = stats.divisionsExplored;
+      document.getElementById('kpiWishlist').textContent = stats.wishlistCount;
+      document.getElementById('kpiProgressBar').style.width = `${stats.percent}%`;
+      document.getElementById('chartBadgeCount').textContent = `${stats.visitedCount} / 64`;
+    }
+
+    function renderMapDivisionPills() {
+      const container = document.getElementById('mapDivisionPills');
+      container.innerHTML = ['All', ...DIVISIONS]
+        .map((div) => {
+          const active = state.mapDivision === div;
+          return `<button
+            type="button"
+            data-map-div="${esc(div)}"
+            class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              active
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+            }"
+          >${esc(div === 'All' ? 'All Bangladesh' : div)}</button>`;
+        })
+        .join('');
+
+      container.querySelectorAll('button[data-map-div]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mapDivision = btn.dataset.mapDiv;
+          renderMapDivisionPills();
+          refreshMapStyles();
+          fitMapToDivision(state.mapDivision);
+        });
+      });
+    }
+
+    function renderDistrictFilters() {
+      const statusContainer = document.getElementById('statusFilterButtons');
+      const statuses = [
+        { key: 'all', label: 'All' },
+        { key: 'visited', label: 'Visited' },
+        { key: 'wishlist', label: 'Wishlist' },
+        { key: 'none', label: 'Not yet' },
+      ];
+      statusContainer.innerHTML = statuses
+        .map(
+          (opt) => `<button
+            type="button"
+            data-status-filter="${opt.key}"
+            class="rounded-xl px-3 py-2 text-xs font-semibold transition ${
+              state.statusFilter === opt.key
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }"
+          >${opt.label}</button>`
+        )
+        .join('');
+
+      statusContainer.querySelectorAll('button[data-status-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.statusFilter = btn.dataset.statusFilter;
+          renderDistrictFilters();
+          renderDistrictsGrid();
+        });
+      });
+
+      const divContainer = document.getElementById('divisionFilterPills');
+      divContainer.innerHTML = ['All', ...DIVISIONS]
+        .map(
+          (div) => `<button
+            type="button"
+            data-list-div="${esc(div)}"
+            class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              state.selectedDivision === div
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+            }"
+          >${esc(div)}</button>`
+        )
+        .join('');
+
+      divContainer.querySelectorAll('button[data-list-div]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.selectedDivision = btn.dataset.listDiv;
+          renderDistrictFilters();
+          renderDistrictsGrid();
+        });
+      });
+    }
+
+    function getFilteredDistricts() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return DISTRICTS.filter((d) => {
+        if (state.selectedDivision !== 'All' && d.division !== state.selectedDivision) return false;
+        const status = state.travelLog[d.id]?.status || 'none';
+        if (state.statusFilter !== 'all' && status !== state.statusFilter) return false;
+        if (q) {
+          const entry = state.travelLog[d.id];
+          const haystack = `${d.name} ${d.division} ${entry?.spots || ''} ${entry?.notes || ''}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderDistrictsGrid() {
+      const grid = document.getElementById('districtsGrid');
+      const items = getFilteredDistricts();
+
+      if (state.activeTab === 'districts') {
+        document.getElementById('headerStatusHint').textContent = `Showing ${items.length} of 64`;
+      }
+
+      if (items.length === 0) {
+        grid.className = 'block';
+        grid.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-4 py-12 text-center">
+            <i data-lucide="map-pin" class="mx-auto mb-2 h-8 w-8 text-slate-300"></i>
+            <p class="text-sm font-medium text-slate-600">No districts match your current filter.</p>
+            <button id="clearAllFiltersBtn" type="button" class="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+              Clear filters
+            </button>
+          </div>`;
+        const btn = document.getElementById('clearAllFiltersBtn');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            state.selectedDivision = 'All';
+            state.statusFilter = 'all';
+            state.searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            renderDistrictFilters();
+            renderDistrictsGrid();
+          });
+        }
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      grid.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+      grid.innerHTML = items
+        .map((d) => {
+          const entry = state.travelLog[d.id];
+          const status = entry?.status || 'none';
+          const isVisited = status === 'visited';
+          const isWishlist = status === 'wishlist';
+
+          const cardCls = isVisited
+            ? 'border-emerald-200 bg-emerald-50/60 shadow-sm'
+            : isWishlist
+            ? 'border-amber-200 bg-amber-50/50 shadow-sm'
+            : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-sm';
+
+          const badgeCls = isVisited
+            ? 'bg-emerald-100 text-emerald-800'
+            : isWishlist
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-slate-100 text-slate-600';
+
+          let metaHtml = '';
+          if (entry?.date || entry?.spots || entry?.notes) {
+            metaHtml = `<div class="mt-3 space-y-1 border-t border-slate-200/60 pt-2.5 text-xs text-slate-600">
+              ${entry.date ? `<p class="flex items-center gap-1.5 text-slate-500"><i data-lucide="calendar" class="h-3.5 w-3.5 shrink-0"></i><span>${esc(entry.date)}</span></p>` : ''}
+              ${entry.spots ? `<p class="truncate font-medium text-slate-700"><i data-lucide="map-pin" class="mr-1 inline h-3 w-3 text-emerald-600"></i>${esc(entry.spots)}</p>` : ''}
+              ${!entry.spots && entry.notes ? `<p class="truncate text-slate-600">${esc(entry.notes)}</p>` : ''}
+            </div>`;
+          }
+
+          return `
+            <div class="flex flex-col justify-between rounded-2xl border p-4 transition ${cardCls}">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 class="text-base font-semibold text-slate-900">${esc(d.name)}</h3>
+                    <p class="text-xs text-slate-500">${esc(d.division)} Division</p>
+                  </div>
+                  <span class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${badgeCls}">
+                    ${isVisited ? 'Visited' : isWishlist ? 'Wishlist' : 'Not yet'}
+                  </span>
+                </div>
+                ${metaHtml}
+              </div>
+
+              <div class="mt-4 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-action="toggle-visited"
+                  data-id="${d.id}"
+                  class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                    isVisited
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      : 'bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700'
+                  }"
+                >
+                  <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
+                  <span>${isVisited ? 'Visited' : 'Mark visited'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-action="toggle-wishlist"
+                  data-id="${d.id}"
+                  aria-label="Toggle wishlist for ${esc(d.name)}"
+                  class="inline-flex items-center justify-center rounded-xl p-1.5 transition ${
+                    isWishlist
+                      ? 'bg-amber-500 text-white hover:bg-amber-600'
+                      : 'bg-slate-100 text-slate-500 hover:bg-amber-50 hover:text-amber-600'
+                  }"
+                >
+                  <i data-lucide="heart" class="h-4 w-4 ${isWishlist ? 'fill-current' : ''}"></i>
+                </button>
+                <button
+                  type="button"
+                  data-action="edit"
+                  data-id="${d.id}"
+                  aria-label="Log notes for ${esc(d.name)}"
+                  class="inline-flex items-center justify-center rounded-xl bg-slate-100 p-1.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                >
+                  <i data-lucide="pencil" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('button[data-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const { action, id } = btn.dataset;
+          if (action === 'toggle-visited') toggleStatus(id, 'visited');
+          if (action === 'toggle-wishlist') toggleStatus(id, 'wishlist');
+          if (action === 'edit') openDistrictModal(id);
+        });
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderAnalytics(stats) {
+      // Division breakdown cards
+      const breakdownEl = document.getElementById('divisionBreakdownGrid');
+      breakdownEl.innerHTML = stats.byDivision
+        .map(
+          (item) => `
+          <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-semibold text-slate-800">${esc(item.division)}</span>
+              <span class="text-xs font-medium text-slate-500">${item.visited} / ${item.total} (${item.percent}%)</span>
+            </div>
+            <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:${item.percent}%;"></div>
+            </div>
+            ${item.wishlist > 0 ? `<p class="mt-1.5 text-[11px] font-medium text-amber-700">${item.wishlist} on wishlist</p>` : ''}
+          </div>`
+        )
+        .join('');
+
+      // Travel log list
+      const logEl = document.getElementById('travelLogList');
+      const logged = DISTRICTS.filter((d) => {
+        const e = state.travelLog[d.id];
+        return e && (e.status === 'visited' || e.spots || e.notes);
+      }).sort((a, b) => (state.travelLog[b.id]?.date || '').localeCompare(state.travelLog[a.id]?.date || ''));
+
+      if (logged.length === 0) {
+        logEl.innerHTML = `<p class="py-6 text-center text-sm text-slate-500">Mark districts as visited or add notes to see your travel log here.</p>`;
+      } else {
+        logEl.innerHTML = `<div class="divide-y divide-slate-100">
+          ${logged
+            .map((d) => {
+              const e = state.travelLog[d.id];
+              return `<div class="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold text-slate-900">${esc(d.name)}</span>
+                    <span class="text-xs text-slate-400">${esc(d.division)}</span>
+                    ${e.date ? `<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">${esc(e.date)}</span>` : ''}
+                  </div>
+                  ${e.spots ? `<p class="mt-1 text-xs font-medium text-emerald-700">Places: ${esc(e.spots)}</p>` : ''}
+                  ${e.notes ? `<p class="mt-0.5 text-xs text-slate-600">${esc(e.notes)}</p>` : ''}
+                </div>
+                <button type="button" data-log-edit="${d.id}" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50">
+                  Edit
+                </button>
+              </div>`;
+            })
+            .join('')}
+        </div>`;
+
+        logEl.querySelectorAll('button[data-log-edit]').forEach((btn) => {
+          btn.addEventListener('click', () => openDistrictModal(btn.dataset.logEdit));
+        });
+      }
+
+      // Chart.js stacked bar chart
+      const ctx = document.getElementById('divisionChart');
+      const labels = stats.byDivision.map((d) => d.division);
+      const visitedData = stats.byDivision.map((d) => d.visited);
+      const remainingData = stats.byDivision.map((d) => d.remaining);
+
+      if (divisionChart) {
+        divisionChart.data.labels = labels;
+        divisionChart.data.datasets[0].data = visitedData;
+        divisionChart.data.datasets[1].data = remainingData;
+        divisionChart.update();
+      } else if (window.Chart) {
+        divisionChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Visited',
+                data: visitedData,
+                backgroundColor: '#059669',
+                borderRadius: 4,
+              },
+              {
+                label: 'Remaining',
+                data: remainingData,
+                backgroundColor: '#e2e8f0',
+                borderRadius: 4,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, grid: { display: false } },
+              y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 12 } } },
+            },
+          },
+        });
+      }
+    }
+
+    function renderAll() {
+      const stats = computeStats();
+      renderKPIs(stats);
+      renderMapDivisionPills();
+      renderDistrictFilters();
+      renderDistrictsGrid();
+      refreshMapStyles();
+      if (state.activeTab === 'analytics') {
+        renderAnalytics(stats);
+      }
+    }
+
+    // =========================================================================
+    // Mutations & Modals
+    // =========================================================================
+    function toggleStatus(districtId, targetStatus) {
+      const current = state.travelLog[districtId] || { status: 'none', date: '', spots: '', notes: '' };
+      const nextStatus = current.status === targetStatus ? 'none' : targetStatus;
+      if (nextStatus === 'none' && !current.spots && !current.notes && !current.date) {
+        delete state.travelLog[districtId];
+      } else {
+        state.travelLog[districtId] = { ...current, status: nextStatus };
+      }
+      saveTravelLog();
+      renderAll();
+    }
+
+    function renderModalStatusButtons() {
+      const container = document.getElementById('modalStatusOptions');
+      const opts = [
+        { key: 'visited', label: 'Visited', active: 'border-emerald-500 bg-emerald-50 text-emerald-800' },
+        { key: 'wishlist', label: 'Wishlist', active: 'border-amber-500 bg-amber-50 text-amber-800' },
+        { key: 'none', label: 'Not yet', active: 'border-slate-500 bg-slate-100 text-slate-800' },
+      ];
+      container.innerHTML = opts
+        .map(
+          (o) => `<button
+            type="button"
+            data-modal-status="${o.key}"
+            class="rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+              state.modalStatus === o.key
+                ? o.active
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }"
+          >${o.label}</button>`
+        )
+        .join('');
+
+      document.getElementById('modalDateWrapper').classList.toggle('hidden', state.modalStatus !== 'visited');
+
+      container.querySelectorAll('button[data-modal-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.modalStatus = btn.dataset.modalStatus;
+          renderModalStatusButtons();
+        });
+      });
+    }
+
+    function openDistrictModal(districtId) {
+      const district = DISTRICT_BY_ID[districtId];
+      if (!district) return;
+      state.editingDistrictId = districtId;
+      const entry = state.travelLog[districtId];
+      state.modalStatus = entry?.status || 'visited';
+
+      document.getElementById('modalDistrictName').textContent = district.name;
+      document.getElementById('modalDivisionName').textContent = `${district.division} Division`;
+      document.getElementById('modalDateInput').value = entry?.date || '';
+      document.getElementById('modalSpotsInput').value = entry?.spots || '';
+      document.getElementById('modalNotesInput').value = entry?.notes || '';
+
+      const clearBtn = document.getElementById('clearEntryBtn');
+      const spacer = document.getElementById('clearEntrySpacer');
+      clearBtn.classList.toggle('hidden', !entry);
+      spacer.classList.toggle('hidden', !!entry);
+
+      renderModalStatusButtons();
+      document.getElementById('districtModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeDistrictModal() {
+      state.editingDistrictId = null;
+      document.getElementById('districtModal').classList.add('hidden');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const tabs = [
+        { key: 'map', btn: 'tabMap', panel: 'panelMap' },
+        { key: 'districts', btn: 'tabDistricts', panel: 'panelDistricts' },
+        { key: 'analytics', btn: 'tabAnalytics', panel: 'panelAnalytics' },
+      ];
+      tabs.forEach(({ key, btn, panel }) => {
+        const isActive = key === tab;
+        const btnEl = document.getElementById(btn);
+        btnEl.setAttribute('aria-selected', String(isActive));
+        btnEl.className = `inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+          isActive
+            ? 'bg-white text-emerald-700 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900'
+        }`;
+        document.getElementById(panel).classList.toggle('hidden', !isActive);
+      });
+
+      const hint = document.getElementById('headerStatusHint');
+      if (tab === 'map') {
+        hint.textContent = 'Click any district on the map to log your visit';
+        if (mapInstance) {
+          setTimeout(() => mapInstance.invalidateSize(), 60);
+        }
+      } else if (tab === 'districts') {
+        hint.textContent = `Showing ${getFilteredDistricts().length} of 64`;
+      } else {
+        hint.textContent = 'Division progress & logged memories';
+        renderAnalytics(computeStats());
+      }
+    }
+
+    // =========================================================================
+    // Event Wiring
+    // =========================================================================
+    document.getElementById('tabMap').addEventListener('click', () => switchTab('map'));
+    document.getElementById('tabDistricts').addEventListener('click', () => switchTab('districts'));
+    document.getElementById('tabAnalytics').addEventListener('click', () => switchTab('analytics'));
+
+    document.getElementById('fitMapBtn').addEventListener('click', () => {
+      state.mapDivision = 'All';
+      renderMapDivisionPills();
+      refreshMapStyles();
+      fitMapToDivision('All');
+    });
+    document.getElementById('retryMapBtn').addEventListener('click', loadGeoJsonBoundaries);
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    searchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      renderDistrictsGrid();
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      searchInput.value = '';
+      clearSearchBtn.classList.add('hidden');
+      renderDistrictsGrid();
+    });
+
+    document.getElementById('closeDistrictModalBtn').addEventListener('click', closeDistrictModal);
+    document.getElementById('cancelDistrictModalBtn').addEventListener('click', closeDistrictModal);
+    document.getElementById('districtModal').addEventListener('click', (e) => {
+      if (e.target.id === 'districtModal') closeDistrictModal();
+    });
+    document.getElementById('districtForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = state.editingDistrictId;
+      if (!id) return;
+      const details = {
+        status: state.modalStatus,
+        date: state.modalStatus === 'visited' ? document.getElementById('modalDateInput').value : '',
+        spots: document.getElementById('modalSpotsInput').value.trim(),
+        notes: document.getElementById('modalNotesInput').value.trim(),
+      };
+      if (details.status === 'none' && !details.date && !details.spots && !details.notes) {
+        delete state.travelLog[id];
+      } else {
+        state.travelLog[id] = details;
+      }
+      saveTravelLog();
+      closeDistrictModal();
+      renderAll();
+    });
+    document.getElementById('clearEntryBtn').addEventListener('click', () => {
+      if (!state.editingDistrictId) return;
+      delete state.travelLog[state.editingDistrictId];
+      saveTravelLog();
+      closeDistrictModal();
+      renderAll();
+    });
+
+    // Backup Modal Wiring
+    const backupModal = document.getElementById('backupModal');
+    const backupFeedback = document.getElementById('backupFeedback');
+    function showBackupFeedback(msg) {
+      backupFeedback.textContent = msg;
+      backupFeedback.classList.remove('hidden');
+    }
+    document.getElementById('openBackupBtn').addEventListener('click', () => {
+      document.getElementById('exportTextarea').value = JSON.stringify(state.travelLog, null, 2);
+      backupFeedback.classList.add('hidden');
+      document.getElementById('resetConfirmBox').classList.add('hidden');
+      document.getElementById('resetTriggerBtn').classList.remove('hidden');
+      backupModal.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+    document.getElementById('closeBackupModalBtn').addEventListener('click', () => backupModal.classList.add('hidden'));
+    backupModal.addEventListener('click', (e) => {
+      if (e.target.id === 'backupModal') backupModal.classList.add('hidden');
+    });
+
+    document.getElementById('copyBackupBtn').addEventListener('click', () => {
+      const text = document.getElementById('exportTextarea').value;
+      const fallback = () => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showBackupFeedback('Copied backup JSON to clipboard!');
+        } catch {
+          showBackupFeedback('Select and copy the backup text manually.');
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showBackupFeedback('Copied backup JSON to clipboard!'),
+          fallback
+        );
+      } else {
+        fallback();
+      }
+    });
+
+    document.getElementById('restoreBackupBtn').addEventListener('click', () => {
+      const raw = document.getElementById('importTextarea').value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          showBackupFeedback('Invalid backup format. Please paste a valid JSON object.');
+          return;
+        }
+        const cleaned = {};
+        Object.entries(parsed).forEach(([key, value]) => {
+          if (DISTRICT_BY_ID[key] && value && typeof value === 'object') {
+            cleaned[key] = {
+              status: ['visited', 'wishlist', 'none'].includes(value.status) ? value.status : 'none',
+              date: typeof value.date === 'string' ? value.date : '',
+              spots: typeof value.spots === 'string' ? value.spots : '',
+              notes: typeof value.notes === 'string' ? value.notes : '',
+            };
+          }
+        });
+        state.travelLog = cleaned;
+        saveTravelLog();
+        document.getElementById('exportTextarea').value = JSON.stringify(state.travelLog, null, 2);
+        document.getElementById('importTextarea').value = '';
+        renderAll();
+        showBackupFeedback('Travel log restored!');
+      } catch {
+        showBackupFeedback('Could not read that JSON. Check for missing brackets or quotes.');
+      }
+    });
+
+    document.getElementById('resetTriggerBtn').addEventListener('click', () => {
+      document.getElementById('resetTriggerBtn').classList.add('hidden');
+      document.getElementById('resetConfirmBox').classList.remove('hidden');
+    });
+    document.getElementById('resetCancelBtn').addEventListener('click', () => {
+      document.getElementById('resetConfirmBox').classList.add('hidden');
+      document.getElementById('resetTriggerBtn').classList.remove('hidden');
+    });
+    document.getElementById('resetConfirmBtn').addEventListener('click', () => {
+      state.travelLog = {};
+      saveTravelLog();
+      document.getElementById('exportTextarea').value = '{}';
+      document.getElementById('resetConfirmBox').classList.add('hidden');
+      document.getElementById('resetTriggerBtn').classList.remove('hidden');
+      renderAll();
+      showBackupFeedback('All entries cleared.');
+    });
+
+    // Boot
+    renderAll();
+    if (window.lucide) lucide.createIcons();
+    window.addEventListener('load', () => {
+      initMap();
+      if (window.lucide) lucide.createIcons();
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
